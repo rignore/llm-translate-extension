@@ -231,7 +231,7 @@ interface Provider {
 | 어댑터 | 호출 방식 | 기본 모델 | 비고 |
 |---|---|---|---|
 | Anthropic | `@anthropic-ai/sdk`를 서비스 워커에서 사용(`dangerouslyAllowBrowser: true`, 키가 사용자 본인 것이므로 허용). `client.messages.create`, `output_config.format` 구조화 출력, `output_config.effort: "low"`(번역은 추론 깊이가 필요 없음) | `claude-opus-5-5` | 모델 목록은 `client.models.list()`로 가져온다. `stop_reason === "refusal"`이면 해당 배치를 실패 처리하고 사용자에게 사유 표시 |
-| OpenAI 호환 | `fetch`로 `{baseUrl}/chat/completions` POST, `Authorization: Bearer`. 사용자가 base URL(끝이 `/v1`)과 모델명을 입력 | 제공자 프리셋에서 선택 | 프리셋: OpenAI, Gemini(OpenAI 호환 엔드포인트), DeepSeek, OpenRouter, Groq, Ollama(`http://localhost:11434/v1`), LM Studio |
+| OpenAI 호환 | `fetch`로 `{baseUrl}/chat/completions` POST, `Authorization: Bearer`. 사용자가 base URL(끝이 `/v1`)과 모델명을 입력 | 제공자 프리셋에서 선택 | 프리셋: OpenAI, Gemini(OpenAI 호환 엔드포인트), DeepSeek, OpenRouter, Groq, Ollama(`http://localhost:11434/v1`), LM Studio, Claude Code·Codex 로컬 브리지(`tools/bridge`, 구독 CLI를 같은 형식으로 감쌈. 2026-11-09 추가, 개인 사용 한정) |
 
 스트리밍은 쓰지 않는다. 배치가 1,500자 이하라 응답이 수 초 안에 오고, 문단 단위로 통째로 받아야 id 대조와 태그 복원이 단순하다. 단, 첫 바이트 30초 제한을 넘길 위험이 있는 느린 로컬 모델은 배치 크기를 500자로 자동 축소한다.
 

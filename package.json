@@ -14,8 +14,9 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "postinstall": "wxt prepare",
     "build:e2e": "wxt build --mode e2e",
-    "test:e2e": "node tests/e2e/phase1.mjs && node tests/e2e/phase2.mjs && node tests/e2e/phase3.mjs && node tests/e2e/phase4.mjs && node tests/e2e/phase5.mjs && node tests/e2e/phase6.mjs",
-    "test": "vitest run"
+    "test:e2e": "node tests/e2e/phase1.mjs && node tests/e2e/phase2.mjs && node tests/e2e/phase3.mjs && node tests/e2e/phase4.mjs && node tests/e2e/phase5.mjs && node tests/e2e/phase6.mjs && node tests/e2e/phase7.mjs",
+    "test": "vitest run",
+    "bridge": "node tools/bridge/server.mjs"
   },
   "devDependencies": {
     "@tsconfig/svelte": "^5.0.8",
