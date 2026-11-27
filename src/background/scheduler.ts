@@ -35,6 +35,37 @@ interface Job {
 }
 
 const MAX_RETRIES = 3;
+
+/** 자동 크기 조절로 키울 수 있는 배치 한 개의 상한. 너무 크면 한 배치가 오래 걸리고 실패했을 때 다시 보낼 양이 커진다. */
+export const ADAPTIVE_MAX_CHARS = 4500;
+export const ADAPTIVE_MAX_ITEMS = 60;
+
+/**
+ * 배치 한 개의 글자 수·문단 수 상한.
+ * 「페이지 전체를 바로 번역」(adaptive)이면 남은 글을 빈 동시 처리 칸 수로 나눠, 한 차례에 끝나도록 배치를 키운다.
+ * LLM 은 번역문을 앞에서부터 차례로 쓰므로, 칸 수보다 배치가 많아 두 차례로 나뉘면 CLI 기동·첫 토큰 대기를 한 번 더 치른다.
+ * 실측(18,000자 페이지, 동시 6, 로컬 브리지 haiku, 확장 전체 경로): 전체 완료 평균 23.3초 → 13.7초.
+ * 대신 첫 문단이 보이는 시점은 평균 7.7초 → 10.1초로 늦다. 동시에 돌면 작은 배치도 큰 배치만큼 걸려서
+ * 첫 배치만 작게 두는 것은 효과가 없었다(1,381자 배치 11.0초, 3,400자 배치 10.4초). 그래서 고르게 나눈다.
+ * 한 배치로 통째로 보내면 오히려 느리다(18,000자×1 37.1초).
+ */
+export function batchLimits(o: {
+  remainingChars: number;
+  remainingItems: number;
+  freeSlots: number;
+  baseChars: number;
+  baseItems: number;
+  adaptive: boolean;
+}): { chars: number; items: number } {
+  if (!o.adaptive) return { chars: o.baseChars, items: o.baseItems };
+  const slots = Math.max(1, o.freeSlots);
+  const capChars = Math.max(ADAPTIVE_MAX_CHARS, o.baseChars);
+  const capItems = Math.max(ADAPTIVE_MAX_ITEMS, o.baseItems);
+  return {
+    chars: Math.min(capChars, Math.max(o.baseChars, Math.ceil(o.remainingChars / slots))),
+    items: Math.min(capItems, Math.max(o.baseItems, Math.ceil(o.remainingItems / slots))),
+  };
+}
 const BACKOFF_MS = [1000, 2000, 4000];
 
 /** 초당 요청 수 상한. 최근 1초 안의 요청 시각을 들고 있다가 자리가 날 때까지 기다린다. */
@@ -123,8 +154,9 @@ export class Scheduler {
   }
 
   private pump(job: Job) {
-    while (job.inFlight < effectiveConcurrency(job.provider.config, job.settings.concurrency) && job.queue.length > 0) {
-      const batch = this.takeBatch(job);
+    const concurrency = effectiveConcurrency(job.provider.config, job.settings.concurrency);
+    while (job.inFlight < concurrency && job.queue.length > 0) {
+      const batch = this.takeBatch(job, concurrency - job.inFlight);
       job.inFlight += 1;
       void this.runBatch(job, batch).finally(() => {
         job.inFlight -= 1;
@@ -136,8 +168,15 @@ export class Scheduler {
   }
 
   /** 큐 앞에서부터 인접한 문단을 글자 수·개수 상한까지 묶는다. single 문단은 혼자 간다. */
-  private takeBatch(job: Job): Queued[] {
-    const { batchMaxChars, batchMaxItems } = job.settings;
+  private takeBatch(job: Job, freeSlots: number): Queued[] {
+    const { chars: batchMaxChars, items: batchMaxItems } = batchLimits({
+      remainingChars: job.queue.reduce((n, q) => n + q.text.length, 0),
+      remainingItems: job.queue.length,
+      freeSlots,
+      baseChars: job.settings.batchMaxChars,
+      baseItems: job.settings.batchMaxItems,
+      adaptive: job.settings.eagerTranslate,
+    });
     const first = job.queue.shift()!;
     const batch = [first];
     if (first.single) return batch;
