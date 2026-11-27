@@ -30,6 +30,7 @@ try {
     s.activeProviderId = 'p1';
     s.targetLang = 'ko';
     s.cacheMode = 'off';
+    s.eagerTranslate = false; // 이 단계는 화면 근처부터 번역하는 동작을 전제로 한다
     await chrome.storage.local.set({ settings: s, secrets: { p1: { apiKeys: ['sk-ant-test-0000'] } } });
   }, mock.url);
 

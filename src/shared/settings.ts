@@ -92,7 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hoverEnabled: false,
   hoverKey: 'Shift',
   selectionEnabled: true,
-  eagerTranslate: false,
+  eagerTranslate: true,
 };
 
 const SETTINGS_KEY = 'settings';

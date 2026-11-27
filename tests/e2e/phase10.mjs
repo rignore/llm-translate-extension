@@ -81,7 +81,7 @@ try {
   let page = await translateLong();
   await page.waitForTimeout(3500);
   const lazy = requestedIds().size;
-  check('기본은 화면 근처 문단만 요청(지연 번역)', lazy > 0 && lazy < 40, `${lazy}/60문단 요청`);
+  check('옵션을 끄면 화면 근처 문단만 요청(지연 번역)', lazy > 0 && lazy < 40, `${lazy}/60문단 요청`);
   check('일반 제공자는 동시 4개까지', mock.stats.maxInFlight === 4, `최대 동시 ${mock.stats.maxInFlight}`);
   await page.close();
 

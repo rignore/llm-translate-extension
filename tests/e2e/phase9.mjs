@@ -31,6 +31,7 @@ const setProvider = (sw, baseUrl, cacheMode = 'persistent') =>
     s.activeProviderId = 'anthropic-default';
     s.targetLang = 'ko';
     s.cacheMode = cacheMode;
+    s.eagerTranslate = false; // 이 단계는 화면 근처부터 번역하는 동작을 전제로 한다
     await chrome.storage.local.set({ settings: s, secrets: { 'anthropic-default': { apiKeys: ['sk-ant-test-0000'] } } });
   }, { baseUrl, cacheMode });
 

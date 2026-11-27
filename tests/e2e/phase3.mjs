@@ -33,6 +33,7 @@ try {
       s.activeProviderId = 'anthropic-default';
       s.targetLang = 'ko';
       Object.assign(s, patch);
+      s.eagerTranslate = false; // 이 단계는 화면 근처부터 번역하는 동작을 전제로 한다
       await chrome.storage.local.set({ settings: s, secrets: { 'anthropic-default': { apiKeys: ['k'] } } });
     }, { baseUrl: mock.url, patch });
   await setSettings({ cacheMode: 'persistent', stylePreset: 'underline' });
