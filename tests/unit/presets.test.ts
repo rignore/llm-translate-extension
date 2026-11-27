@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, configFromPreset, originPattern, presetById } from '@/shared/presets';
+import { PRESETS, configFromPreset, originPattern, presetById, effectiveConcurrency } from '@/shared/presets';
 
 describe('presets', () => {
   it('프리셋 id 가 겹치지 않고 OpenAI 호환은 base URL 이 /v1 계열로 끝난다', () => {
@@ -20,5 +20,21 @@ describe('presets', () => {
     expect(originPattern('http://localhost:11434/v1/')).toBe('http://localhost:11434/*');
     expect(originPattern('ftp://x')).toBeNull();
     expect(originPattern('not a url')).toBeNull();
+  });
+});
+
+describe('effectiveConcurrency', () => {
+  const base = { id: 'x', kind: 'openai-compatible' as const, name: 'X', model: 'm' };
+  it('제공자 설정 → 프리셋 → 전체 값 순서로 고른다', () => {
+    expect(effectiveConcurrency({ ...base, presetId: 'claude-code-bridge' }, 4)).toBe(6);
+    expect(effectiveConcurrency({ ...base, presetId: 'codex-bridge' }, 2)).toBe(6);
+    expect(effectiveConcurrency({ ...base, presetId: 'ollama' }, 4)).toBe(1);
+    expect(effectiveConcurrency({ ...base, presetId: 'openai' }, 4)).toBe(4);
+    expect(effectiveConcurrency(base, 3)).toBe(3);
+    expect(effectiveConcurrency({ ...base, presetId: 'claude-code-bridge', concurrency: 3 }, 4)).toBe(3);
+  });
+  it('1~10 으로 자른다', () => {
+    expect(effectiveConcurrency({ ...base, concurrency: 50 }, 4)).toBe(10);
+    expect(effectiveConcurrency({ ...base, concurrency: 0 }, 0)).toBe(1);
   });
 });

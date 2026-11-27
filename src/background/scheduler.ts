@@ -7,6 +7,7 @@ import { recordUsage } from './usage';
 import { buildSystemPrompt } from './prompt';
 import { ProviderError, type Provider } from './providers/types';
 import { validateBatch } from './validator';
+import { effectiveConcurrency } from '@/shared/presets';
 
 interface Queued extends TranslateBlock {
   /** true 면 다른 문단과 묶지 않고 혼자 보낸다(검증 실패 후 재요청). */
@@ -122,7 +123,7 @@ export class Scheduler {
   }
 
   private pump(job: Job) {
-    while (job.inFlight < job.settings.concurrency && job.queue.length > 0) {
+    while (job.inFlight < effectiveConcurrency(job.provider.config, job.settings.concurrency) && job.queue.length > 0) {
       const batch = this.takeBatch(job);
       job.inFlight += 1;
       void this.runBatch(job, batch).finally(() => {

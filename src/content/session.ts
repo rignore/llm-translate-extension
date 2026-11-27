@@ -41,6 +41,8 @@ export class TranslationSession {
   private hoverEnabled = false;
   private hoverKey: 'Shift' | 'Alt' | 'Control' | 'Meta' = 'Shift';
   private selectionEnabled = true;
+  /** 페이지 전체를 바로 번역(화면 근처를 기다리지 않음) */
+  private eager = false;
   private lastHover = 0;
   private selectionCounter = 0;
   private pendingSelection = new Map<string, string>();
@@ -81,7 +83,10 @@ export class TranslationSession {
         this.hoverEnabled = msg.settings.hoverEnabled;
         this.hoverKey = msg.settings.hoverKey;
         this.selectionEnabled = msg.settings.selectionEnabled;
+        this.eager = msg.settings.eagerTranslate;
         this.rule = msg.rule;
+        // 번역이 설정 응답보다 먼저 시작됐으면, 화면 밖이라 기다리던 문단을 지금 보낸다.
+        if (this.eager && this.active) this.sendAllPending();
         if (!this.active) this.mode = msg.settings.displayMode;
         else ensureStyles(this.doc, this.stylePreset, this.customCss);
         this.bindPageListeners();
@@ -323,8 +328,15 @@ export class TranslationSession {
     for (const b of found) {
       this.blocks.set(b.id, b);
       this.state.set(b.id, 'pending');
-      this.intersection?.observe(b.element);
+      if (this.eager) this.enqueue(b.id);
+      else this.intersection?.observe(b.element);
     }
+  }
+
+  /** 아직 보내지 않은 문단을 문서 순서대로 모두 보낸다(「페이지 전체를 바로 번역」). */
+  private sendAllPending() {
+    for (const [id, st] of this.state) if (st === 'pending') this.enqueue(id);
+    this.refresh();
   }
 
   private onMutations(records: MutationRecord[]) {

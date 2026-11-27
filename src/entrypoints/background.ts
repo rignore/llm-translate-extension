@@ -248,6 +248,7 @@ async function handlePortMessage(tabId: number, port: Browser.runtime.Port, msg:
           hoverEnabled: s.hoverEnabled,
           hoverKey: s.hoverKey,
           selectionEnabled: s.selectionEnabled,
+          eagerTranslate: s.eagerTranslate,
         },
         rule: findRule(s.siteRules, msg.pageUrl),
       });

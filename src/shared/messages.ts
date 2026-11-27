@@ -176,7 +176,7 @@ export interface Progress {
 export type PortMessageFromWorker =
   | {
       type: 'hello.ack';
-      settings: Pick<Settings, 'targetLang' | 'displayMode' | 'stylePreset' | 'customCss' | 'hoverEnabled' | 'hoverKey' | 'selectionEnabled'>;
+      settings: Pick<Settings, 'targetLang' | 'displayMode' | 'stylePreset' | 'customCss' | 'hoverEnabled' | 'hoverKey' | 'selectionEnabled' | 'eagerTranslate'>;
       /** 이 페이지 URL 에 맞는 사이트 규칙 */
       rule?: SiteRule;
     }

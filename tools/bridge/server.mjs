@@ -2,7 +2,7 @@
 // 로컬 브리지: Claude Code(claude -p)·Codex(codex exec) 구독 CLI 를 OpenAI 호환 /v1/chat/completions 로 감싼다.
 // 확장은 이 서버를 「OpenAI 호환 제공자」(base URL http://127.0.0.1:8787/v1, 키 없음)로 등록해 쓴다.
 //
-//   node tools/bridge/server.mjs [--port 8787] [--concurrency 2] [--timeout 180000]
+//   node tools/bridge/server.mjs [--port 8787] [--concurrency 6] [--timeout 180000]
 //                                [--claude-cmd claude] [--codex-cmd codex]
 //
 // 모델 이름 규약:  claude-code | claude-code:<모델별칭>   예) claude-code:haiku
@@ -17,7 +17,8 @@ import { pathToFileURL } from 'node:url';
 
 const args = parseArgs(process.argv.slice(2));
 const PORT = Number(args.port ?? process.env.LLMT_BRIDGE_PORT ?? 8787);
-const CONCURRENCY = Number(args.concurrency ?? 2);
+// CLI 를 띄우는 데 2~3초가 들어 배치 하나가 5초 안팎이다. 동시 6개면 동시 2개보다 약 3배 빠르다(실측 9,000자 18.1초 → 6.1초).
+const CONCURRENCY = Number(args.concurrency ?? 6);
 const TIMEOUT_MS = Number(args.timeout ?? 180_000);
 const CLAUDE_CMD = args['claude-cmd'] ?? process.env.LLMT_CLAUDE_CMD ?? 'claude';
 const CODEX_CMD = args['codex-cmd'] ?? process.env.LLMT_CODEX_CMD ?? 'codex';

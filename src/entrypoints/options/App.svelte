@@ -396,6 +396,24 @@
         {/if}
       </div>
 
+      <div class="field">
+        <label for="pconc">동시 요청 수(이 제공자)</label>
+        <input
+          id="pconc"
+          type="number"
+          min="1"
+          max="10"
+          value={provider.concurrency ?? ''}
+          placeholder={`기본 ${provider.presetId ? (presetById(provider.presetId)?.concurrency ?? settings.concurrency) : settings.concurrency}`}
+          onchange={(e) => {
+            const v = Number((e.currentTarget as HTMLInputElement).value);
+            provider!.concurrency = v > 0 ? v : undefined;
+            void saveSettings();
+          }}
+        />
+        <p class="hint">비우면 기본값을 씁니다. 로컬 브리지는 6, 로컬 모델은 1, 그 밖에는 「성능」의 동시 요청 수입니다.</p>
+      </div>
+
       {#if provider.kind === 'openai-compatible'}
         <div class="field">
           <label for="jsonmode">JSON 응답 강제 방식</label>
@@ -606,7 +624,11 @@
           <input id="rps" type="number" min="1" max="20" bind:value={settings.requestsPerSecond} onblur={saveSettings} />
         </div>
       </div>
-      <p class="hint">기본값(1,500자·20문단·동시 4·초당 5)은 개인 API 키의 분당 한도를 넘기지 않는 선입니다. 429 오류가 잦으면 동시 요청 수를 줄이고, 로컬 모델은 동시 1 로 두세요.</p>
+      <p class="hint">기본값(1,500자·20문단·동시 4·초당 5)은 개인 API 키의 분당 한도를 넘기지 않는 선입니다. 429 오류가 잦으면 동시 요청 수를 줄이세요. 로컬 브리지(동시 6)와 로컬 모델(동시 1)은 제공자 편집의 값을 따릅니다.</p>
+      <div class="field">
+        <label><input type="checkbox" bind:checked={settings.eagerTranslate} onchange={saveSettings} /> 페이지 전체를 바로 번역</label>
+        <p class="hint">기본은 화면 근처 문단부터 번역합니다. 켜면 번역을 시작하는 순간 페이지 전체(PDF 는 모든 쪽)를 동시에 보내 긴 문서가 빨리 끝나지만, 읽지 않을 부분까지 번역해 API 비용이나 구독 사용량이 늘어납니다.</p>
+      </div>
     </section>
 
     <section>

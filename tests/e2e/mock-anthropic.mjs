@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** dropTagsWhen(item, batchSize) 가 true 면 그 항목의 번호 태그를 떼고 돌려준다(검증 실패 시나리오). */
-export function startMock({ dropTagsWhen = () => false, status401 = false } = {}) {
+/** delayMs 를 주면 번역 응답을 그만큼 늦춘다. stats.maxInFlight 로 동시에 처리 중이던 요청 수의 최댓값을 본다. */
+export function startMock({ dropTagsWhen = () => false, status401 = false, delayMs = 0 } = {}) {
   const calls = [];
+  const stats = { inFlight: 0, maxInFlight: 0 };
   const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url?.startsWith('/fixtures/')) {
       const file = path.join(here, 'fixtures', path.basename(req.url.split('?')[0]));
@@ -48,6 +50,12 @@ export function startMock({ dropTagsWhen = () => false, status401 = false } = {}
       } catch {
         // 연결 테스트처럼 JSON 이 아닌 요청
       }
+      if (delayMs > 0 && items.length > 0) {
+        stats.inFlight++;
+        stats.maxInFlight = Math.max(stats.maxInFlight, stats.inFlight);
+        await new Promise((r) => setTimeout(r, delayMs));
+        stats.inFlight--;
+      }
       const text =
         items.length > 0
           ? JSON.stringify({
@@ -78,7 +86,7 @@ export function startMock({ dropTagsWhen = () => false, status401 = false } = {}
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      resolve({ url: `http://127.0.0.1:${port}`, calls, close: () => new Promise((r) => server.close(r)) });
+      resolve({ url: `http://127.0.0.1:${port}`, calls, stats, close: () => new Promise((r) => server.close(r)) });
     });
   });
 }

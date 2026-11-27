@@ -44,12 +44,25 @@ function tag(el: Element): string {
 function isHidden(el: Element): boolean {
   if (el.getAttribute('aria-hidden') === 'true') return true;
   if (el instanceof HTMLElement && el.hidden) return true;
+  const cs = el.ownerDocument.defaultView?.getComputedStyle(el);
+  // display: contents 인 요소는 자기 상자 없이 자식만 그린다. checkVisibility() 는 이런 요소에 false 를 돌려주지만
+  // 자식은 보이므로 숨김으로 보지 않는다(예: claude.com 글 본문을 감싼 래퍼). 자식은 각자 다시 판별된다.
+  if (cs?.display === 'contents') return false;
   const anyEl = el as Element & { checkVisibility?: () => boolean };
   if (typeof anyEl.checkVisibility === 'function') return !anyEl.checkVisibility();
-  const view = el.ownerDocument.defaultView;
-  if (!view) return false;
-  const cs = view.getComputedStyle(el);
+  if (!cs) return false;
   return cs.display === 'none' || cs.visibility === 'hidden';
+}
+
+/** 본문 번역에서 뺄 사이트 공통 영역(메뉴·사이드바·머리말·꼬리말). */
+function isPageChrome(el: Element): boolean {
+  const t = tag(el);
+  if (el.getAttribute('role') === 'navigation') return true;
+  if (!CHROME_TAGS.has(t)) return false;
+  // article·main·section 안의 header 는 사이트 머리말이 아니라 그 글의 제목·요약이다(HTML 명세의 banner 규칙과 같다).
+  // 예: claude.com 글 페이지는 제목과 첫 요약 문단이 article > header 안에 있다.
+  if (t === 'header') return !el.parentElement?.closest('article, main, [role="main"], section');
+  return true;
 }
 
 function letterCount(s: string): number {
@@ -120,7 +133,7 @@ function visit(el: Element, opts: ScanOptions, out: ScannedBlock[], isRoot: bool
   if (el.classList.contains('llmt-ui')) return;
   if (isExcluded(el, opts)) return;
   if (el instanceof HTMLElement && el.isContentEditable) return;
-  if (!isRoot && opts.scope === 'main' && (CHROME_TAGS.has(t) || el.getAttribute('role') === 'navigation')) return;
+  if (!isRoot && opts.scope === 'main' && isPageChrome(el)) return;
   if (!isRoot && isHidden(el)) return;
 
   if (!el.querySelector(BLOCK_SELECTOR)) {

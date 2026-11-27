@@ -16,6 +16,8 @@ export interface ProviderConfig {
   model: string;
   jsonMode?: JsonMode;
   presetId?: string;
+  /** 이 제공자만의 동시 요청 수. 비우면 프리셋 값, 프리셋에도 없으면 「성능」의 동시 요청 수. */
+  concurrency?: number;
 }
 
 export type DisplayMode = 'bilingual' | 'translation-only';
@@ -49,6 +51,8 @@ export interface Settings {
   hoverKey: 'Shift' | 'Alt' | 'Control' | 'Meta';
   /** 텍스트를 드래그하면 번역 버튼을 띄움 */
   selectionEnabled: boolean;
+  /** 화면 근처만이 아니라 페이지 전체 문단을 번역 시작과 동시에 보낸다. 빠르지만 읽지 않을 부분까지 번역한다. */
+  eagerTranslate: boolean;
 }
 
 /** 제공자별 비밀값. storage.local 의 'secrets' 키에만 저장하고 서비스 워커만 읽는다. */
@@ -88,6 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hoverEnabled: false,
   hoverKey: 'Shift',
   selectionEnabled: true,
+  eagerTranslate: false,
 };
 
 const SETTINGS_KEY = 'settings';

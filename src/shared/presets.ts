@@ -11,6 +11,8 @@ export interface ProviderPreset {
   jsonMode: JsonMode;
   /** 로컬 런타임처럼 키 없이 동작하는 제공자 */
   keyOptional?: boolean;
+  /** 이 제공자에 알맞은 동시 요청 수. 없으면 「성능」의 동시 요청 수를 쓴다. */
+  concurrency?: number;
   hint: string;
 }
 
@@ -77,7 +79,8 @@ export const PRESETS: ProviderPreset[] = [
     defaultModel: 'llama3.1',
     jsonMode: 'json_object',
     keyOptional: true,
-    hint: 'ollama serve 가 떠 있어야 합니다. 키는 비워 둡니다. 동시 요청 수를 1 로 두세요.',
+    concurrency: 1,
+    hint: 'ollama serve 가 떠 있어야 합니다. 키는 비워 둡니다. 로컬 모델은 한 번에 하나씩 처리합니다(동시 1).',
   },
   {
     id: 'claude-code-bridge',
@@ -87,7 +90,8 @@ export const PRESETS: ProviderPreset[] = [
     defaultModel: 'claude-code',
     jsonMode: 'json_schema',
     keyOptional: true,
-    hint: 'Claude 구독으로 번역합니다. 터미널에서 `npm run bridge` 로 브리지를 띄우고 `claude login` 이 되어 있어야 합니다. CLI 기동 때문에 배치당 5~15초로 느리고 구독 사용량을 씁니다. 동시 요청 수 2 이하 권장.',
+    concurrency: 6,
+    hint: 'Claude 구독으로 번역합니다. `npm run bridge`(또는 `npm run bridge:autostart`)로 브리지를 띄우고 `claude login` 이 되어 있어야 합니다. 배치 하나에 5초 안팎이 걸려 6개를 동시에 보냅니다. 구독 사용량을 씁니다.',
   },
   {
     id: 'codex-bridge',
@@ -97,7 +101,8 @@ export const PRESETS: ProviderPreset[] = [
     defaultModel: 'codex',
     jsonMode: 'json_schema',
     keyOptional: true,
-    hint: 'ChatGPT 구독(Codex)으로 번역합니다. `npm run bridge` 로 브리지를 띄우고 `codex login` 이 되어 있어야 합니다. 모델은 codex:<모델명> 으로 지정할 수 있습니다. 느리고 구독 사용량을 씁니다.',
+    concurrency: 6,
+    hint: 'ChatGPT 구독(Codex)으로 번역합니다. `npm run bridge`(또는 `npm run bridge:autostart`)로 브리지를 띄우고 `codex login` 이 되어 있어야 합니다. 모델은 codex:<모델명> 으로 지정할 수 있습니다. 6개를 동시에 보내고 구독 사용량을 씁니다.',
   },
   {
     id: 'lmstudio',
@@ -107,12 +112,21 @@ export const PRESETS: ProviderPreset[] = [
     defaultModel: '',
     jsonMode: 'json_schema',
     keyOptional: true,
+    concurrency: 1,
     hint: 'LM Studio 의 로컬 서버를 켜고 모델 목록 불러오기로 모델을 고르세요.',
   },
 ];
 
 export function presetById(id: string): ProviderPreset | undefined {
   return PRESETS.find((p) => p.id === id);
+}
+
+/** 실제로 쓸 동시 요청 수: 제공자 설정 → 프리셋 → 「성능」 전체 값 순서. 1~10 으로 자른다. */
+export function effectiveConcurrency(config: ProviderConfig, fallback: number): number {
+  const own = config.concurrency;
+  const preset = config.presetId ? presetById(config.presetId)?.concurrency : undefined;
+  const n = Number.isFinite(own) && own! > 0 ? own! : preset ?? fallback;
+  return Math.max(1, Math.min(10, Math.round(n)));
 }
 
 export function configFromPreset(preset: ProviderPreset, existingIds: string[]): ProviderConfig {

@@ -54,6 +54,8 @@ export class PdfViewer {
   private lastError = '';
   private prefs = { showOriginalText: false, hidePdf: false };
   private selectionUi: SelectionUI | null = null;
+  private eager = false;
+  private startingAll = false;
 
   constructor(
     private root: HTMLElement,
@@ -191,6 +193,23 @@ export class PdfViewer {
     }
     this.pages.forEach((p) => this.observer!.observe(p.row));
     this.refresh();
+    void this.startAllIfEager();
+  }
+
+  /** 「페이지 전체를 바로 번역」이면 화면에 오기 전의 쪽도 앞에서부터 차례로 읽어 번역을 보낸다. */
+  private async startAllIfEager() {
+    if (!this.eager || this.startingAll || this.pages.length === 0) return;
+    this.startingAll = true;
+    try {
+      const doc = this.pdf;
+      for (const p of this.pages) {
+        // 도중에 다른 PDF 를 열었으면 멈춘다.
+        if (this.pdf !== doc) break;
+        if (!p.started) await this.startPage(p);
+      }
+    } finally {
+      this.startingAll = false;
+    }
   }
 
   private reset() {
@@ -369,6 +388,8 @@ export class PdfViewer {
       case 'hello.ack':
         this.targetLang = msg.settings.targetLang;
         document.documentElement.lang = this.targetLang;
+        this.eager = msg.settings.eagerTranslate;
+        void this.startAllIfEager();
         return;
       case 'translate.result':
         for (const r of msg.results) this.applyResult(r.id, r.text);

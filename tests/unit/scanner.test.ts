@@ -58,6 +58,43 @@ describe('collectBlocks', () => {
   });
 });
 
+describe('display: contents 래퍼', () => {
+  it('상자 없는 래퍼(checkVisibility=false) 안의 문단도 잡고, display:none 은 계속 뺀다', () => {
+    page(`
+      <main>
+        <div id="wrap" style="display: contents"><div class="rich"><p>Body paragraph one.</p><p>Body paragraph two.</p></div></div>
+        <div id="gone" style="display: none"><p>Hidden paragraph.</p></div>
+      </main>`);
+    // 크롬은 display: contents·display: none 요소 모두에 checkVisibility() = false 를 돌려준다. happy-dom 에 없어 흉내 낸다.
+    for (const id of ['wrap', 'gone']) {
+      (document.getElementById(id) as HTMLElement & { checkVisibility: () => boolean }).checkVisibility = () => false;
+    }
+    const texts = collectBlocks({ scope: 'main', targetLang: 'ko' }).map((b) => b.text);
+    expect(texts).toEqual(['Body paragraph one.', 'Body paragraph two.']);
+  });
+});
+
+describe('header 판별', () => {
+  it('글 안 header(제목·요약)는 번역하고, 사이트 머리말·꼬리말·사이드바는 뺀다', () => {
+    page(`
+      <header><p>Site banner text</p></header>
+      <main>
+        <article>
+          <header><h1>Article title</h1><p>Article summary sentence.</p></header>
+          <p>Body text here.</p>
+          <aside><p>Related posts</p></aside>
+          <footer><p>Tags and share links</p></footer>
+        </article>
+      </main>`);
+    const texts = collectBlocks({ scope: 'main', targetLang: 'ko' }).map((b) => b.text);
+    expect(texts).toEqual(['Article title', 'Article summary sentence.', 'Body text here.']);
+  });
+  it('본문 영역이 없어 body 에서 찾을 때는 사이트 머리말을 뺀다', () => {
+    page(`<header><p>Site banner text</p></header><p>Body text here.</p>`);
+    expect(collectBlocks({ scope: 'main', targetLang: 'ko' }).map((b) => b.text)).toEqual(['Body text here.']);
+  });
+});
+
 describe('looksLikeTarget', () => {
   it('한국어·일본어·중국어를 구분한다', () => {
     expect(looksLikeTarget('안녕하세요, 반갑습니다 (hi)', 'ko')).toBe(true);
