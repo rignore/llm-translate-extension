@@ -108,3 +108,7 @@ tools/bridge/autostart-mac.sh restart   # 브리지 코드를 고친 뒤 다시 
 ## 파이어폭스
 
 `npm run build:firefox` 는 MV2 로 빌드한다(WXT 기본). manifest 에 확장 ID 와 데이터 수집 선언(`none`)을 넣었고, 선택 호스트 권한은 `optional_permissions` 로 옮겼다. 자동 테스트는 크롬(Chromium)에서만 돌렸으므로 파이어폭스에서는 `about:debugging` 으로 임시 로드해 옵션 저장·번역·권한 요청을 직접 확인해야 한다.
+
+## 라이선스
+
+[MIT](LICENSE). 빌드 결과물에 함께 들어가는 pdf.js 는 Apache-2.0 을 따른다. pdf.js 의 표준 글꼴은 각 글꼴의 라이선스 파일(`LICENSE_FOXIT`, `LICENSE_LIBERATION`)을 따르며, 빌드할 때 글꼴과 함께 복사된다.
