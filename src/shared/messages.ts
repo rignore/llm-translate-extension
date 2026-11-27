@@ -7,6 +7,7 @@ import type { DisplayMode, KeyStatus, Settings, TranslateScope } from './setting
 import type { SiteRule } from './site-rules';
 import type { CacheStats } from '@/background/cache';
 import type { UsageByMonth } from '@/background/usage';
+import type { ExplainContext, Explanation } from './explain';
 
 // ---------- 1회성 요청(서비스 워커) ----------
 
@@ -26,7 +27,13 @@ export type Request =
   | { type: 'usage.clear' }
   /** 설정(선택적으로 키 포함)을 JSON 으로 내보낸다. 키는 서비스 워커만 읽을 수 있어 여기서 묶는다. */
   | { type: 'settings.export'; includeKeys: boolean }
-  | { type: 'settings.import'; payload: unknown };
+  | { type: 'settings.import'; payload: unknown }
+  /** 탭이 PDF 를 보여 주는지 판단한다(내용 형식을 읽고, 못 읽으면 주소로 추정). */
+  | { type: 'pdf.detect'; tabId: number }
+  /** 탭을 PDF 번역 뷰어로 다시 연다. */
+  | { type: 'pdf.open'; tabId: number }
+  /** 선택 영역을 문맥에 맞춰 설명한다(뜻·이 글에서·예시). */
+  | { type: 'explain'; selection: string; context: ExplainContext };
 
 export interface ProviderTestResult {
   ok: boolean;
@@ -64,7 +71,13 @@ export type ResponseFor<R extends Request> = R extends { type: 'settings.get' }
                           ? ExportBundle
                           : R extends { type: 'settings.import' }
                             ? ImportResult
-                            : never;
+                            : R extends { type: 'pdf.detect' }
+                              ? { pdf: boolean; viewer: boolean; url: string }
+                              : R extends { type: 'pdf.open' }
+                                ? { ok: boolean }
+                                : R extends { type: 'explain' }
+                                  ? Explanation
+                                  : never;
 
 export interface ExportBundle {
   app: 'llm-translate-extension';
@@ -113,6 +126,8 @@ export type PageCommand =
   | { type: 'page.setMode'; mode: DisplayMode }
   /** 현재 선택 영역을 번역해 카드로 보여 준다(우클릭 메뉴용). */
   | { type: 'page.translateSelection' }
+  /** 현재 선택 영역을 문맥에 맞춰 설명해 카드로 보여 준다(우클릭 메뉴용). */
+  | { type: 'page.explainSelection' }
   /** 번역 중이면 원문 보기, 아니면 번역(단축키용). */
   | { type: 'page.toggle'; scope: TranslateScope };
 

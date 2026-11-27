@@ -3,6 +3,7 @@
   import { send, sendToTab, type PageStatus } from '@/shared/messages';
   import type { DisplayMode, Settings, TranslateScope } from '@/shared/settings';
   import { findRule, sitePatternFor } from '@/shared/site-rules';
+  import { originPatternOf } from '@/shared/pdf';
 
   let settings = $state<Settings | null>(null);
   let tabId = $state<number | null>(null);
@@ -12,6 +13,8 @@
   let timer: number | null = null;
   let pageUrl = $state('');
   let ruleBusy = $state(false);
+  /** 'pdf': 내장 뷰어로 보는 PDF, 'viewer': 이미 확장의 PDF 번역 뷰어 */
+  let pdfState = $state<'none' | 'pdf' | 'viewer'>('none');
 
   const activeProvider = $derived(settings?.providers.find((p) => p.id === settings?.activeProviderId));
   const pending = $derived(page ? page.total - page.done - page.failed : 0);
@@ -26,6 +29,11 @@
       if (!tab?.id) throw new Error('현재 탭을 찾을 수 없습니다.');
       tabId = tab.id;
       pageUrl = tab.url ?? '';
+      const pdf = await send({ type: 'pdf.detect', tabId });
+      if (pdf.pdf || pdf.viewer) {
+        pdfState = pdf.pdf ? 'pdf' : 'viewer';
+        return;
+      }
       const res = await send({ type: 'page.inject', tabId });
       if (!res.ok) throw new Error(res.message ?? '이 페이지에는 접근할 수 없습니다.');
       await refresh();
@@ -106,6 +114,26 @@
     await send({ type: 'settings.set', settings: $state.snapshot(settings) });
   }
 
+  /** PDF 를 확장의 번역 뷰어로 다시 연다. 뷰어가 PDF 를 내려받으려면 그 사이트 접근 권한이 필요해 여기서(사용자 클릭 안에서) 요청한다. */
+  async function openPdf() {
+    if (tabId === null) return;
+    busy = true;
+    error = '';
+    try {
+      const pattern = originPatternOf(pageUrl);
+      if (pattern && !(await browser.permissions.contains({ origins: [pattern] }))) {
+        // 거절해도 뷰어는 열고, 뷰어가 권한 버튼을 다시 보여 준다.
+        await browser.permissions.request({ origins: [pattern] }).catch(() => false);
+      }
+      await send({ type: 'pdf.open', tabId });
+      window.close();
+    } catch (e) {
+      error = describe(e);
+    } finally {
+      busy = false;
+    }
+  }
+
   function openOptions() {
     browser.runtime.openOptionsPage();
   }
@@ -126,7 +154,14 @@
     {/if}
   {/if}
 
-  {#if error}
+  {#if pdfState === 'pdf'}
+    <p class="status">PDF 문서입니다. 크롬의 PDF 화면에서는 바로 번역할 수 없어 번역 뷰어로 다시 엽니다.</p>
+    <button class="primary" onclick={openPdf} disabled={busy}>{busy ? '여는 중…' : 'PDF 번역 뷰어로 열기'}</button>
+    <p class="hint">원문 페이지 옆에 문단별 번역을 보여 줍니다. 처음 한 번은 이 사이트에서 PDF 를 내려받을 권한을 묻습니다.</p>
+    {#if error}<p class="status error">{error}</p>{/if}
+  {:else if pdfState === 'viewer'}
+    <p class="status">PDF 번역 뷰어입니다. 화면 위쪽 막대에서 진행 상황과 보기 방식을 바꿀 수 있습니다.</p>
+  {:else if error}
     <p class="status error">{error}</p>
   {:else if page?.blocked}
     <p class="status">{page.blocked}</p>
@@ -150,7 +185,7 @@
     <p class="hint">기본은 본문 영역만 번역합니다. 메뉴·사이드바까지 번역하려면 전체 페이지를 고르세요.</p>
   {/if}
 
-  {#if sitePattern && !page?.blocked}
+  {#if sitePattern && !page?.blocked && pdfState === 'none'}
     <label class="always"><input type="checkbox" checked={alwaysOn} disabled={ruleBusy} onchange={toggleAlways} /> 이 사이트는 항상 번역</label>
   {/if}
   <button class="link" onclick={openOptions}>옵션 열기</button>

@@ -34,6 +34,9 @@ export default defineContentScript({
           case 'page.translateSelection':
             session.translateSelection();
             break;
+          case 'page.explainSelection':
+            void session.explainSelection();
+            break;
           case 'page.status':
             break;
         }

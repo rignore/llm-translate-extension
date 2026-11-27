@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sample Paper</title>
+<style>
+  @page { size: Letter; margin: 0.8in 0.75in; }
+  body { font-family: 'Times New Roman', serif; font-size: 10pt; line-height: 1.25; margin: 0; }
+  h1 { font-size: 17pt; text-align: center; margin: 0 0 10pt; }
+  .abstract { margin: 0 0.6in 14pt; text-align: justify; }
+  .abstract h2 { font-size: 11pt; text-align: center; margin: 0 0 4pt; }
+  .cols { column-count: 2; column-gap: 0.3in; text-align: justify; }
+  .cols h2 { font-size: 12pt; margin: 8pt 0 4pt; }
+  .cols p { margin: 0; text-indent: 1.5em; }
+  .cols h2 + p { text-indent: 0; }
+  .stamp { position: fixed; left: -1.6in; top: 3.5in; transform: rotate(-90deg); font-size: 20pt; color: #888; }
+  .page2 { break-before: page; }
+  .eq { text-align: center; margin: 6pt 0; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="stamp">arXiv:9999.00001v1 [cs.CL]</div>
+<h1>Sample Paper on Retrieval Pipelines</h1>
+<div class="abstract">
+  <h2>Abstract</h2>
+  Abstract sentence one explains that retrieval augmented generation combines a language model with external documents. Abstract sentence two says that choosing modules for a dataset is hard and that this paper proposes an automated search over pipeline configurations.
+</div>
+<div class="cols">
+  <h2>1 Introduction</h2>
+  <p>Alpha paragraph opens the first column and describes why large language models need external knowledge when the question concerns recent facts or private documents that were never seen during training.</p>
+  <p>Bravo paragraph continues in the first column and explains that many retrieval techniques exist, including dense retrieval, sparse retrieval, hybrid scoring and reranking, and that their quality differs across datasets.</p>
+  <p>Charlie paragraph argues that manual selection of these techniques is slow and error prone, so an automated framework that evaluates combinations systematically can save engineering time and improve accuracy.</p>
+  <div class="eq">y = f ( x ) + b</div>
+  <h2>2 Method</h2>
+  <p>Delta paragraph describes the method: the pipeline is split into nodes, each node has candidate modules, and the framework searches the best module for each node greedily using a validation set of questions and answers.</p>
+  <p>Echo paragraph explains the evaluation metrics used for retrieval, such as recall and precision at a fixed cut-off, and for generation, such as token overlap and semantic similarity between the generated and reference answers.</p>
+  <p>Foxtrot paragraph closes the section by noting the cost of the search, which grows with the number of candidate modules, and suggests caching intermediate results to reduce repeated computation.</p>
+</div>
+<div class="cols page2">
+  <h2>3 Experiments</h2>
+  <p>Golf paragraph on the second page reports that the experiments used a public question answering dataset with several hundred questions, each linked to supporting passages from a document corpus.</p>
+  <p>Hotel paragraph compares the selected pipeline with a naive baseline and shows that hybrid retrieval with reranking gave the best results on this dataset, while query expansion did not help.</p>
+  <p>India paragraph discusses limitations, including the greedy search that may miss better combinations, and the dependence on the quality of the validation questions.</p>
+  <h2>4 Conclusion</h2>
+  <p>Juliet paragraph concludes that automated pipeline optimization is practical and that all code and data are publicly available for others to reproduce and extend the study.</p>
+</div>
+<div class="page2" style="break-before: page">
+  <h2 style="font-size:12pt">Appendix A</h2>
+  <p>Kilo paragraph on the third page exists so that lazy translation can be checked: it should be requested only after the reader scrolls near this page.</p>
+</div>
+</body>
+</html>

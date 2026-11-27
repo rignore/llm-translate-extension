@@ -4,7 +4,7 @@
 import type { JsonMode, ProviderConfig } from '@/shared/settings';
 import type { ProviderTestResult } from '@/shared/messages';
 import { RESULT_SCHEMA, buildUserMessage } from '@/background/prompt';
-import { ProviderError, type BatchRequest, type BatchResult, type Provider } from './types';
+import { ProviderError, type BatchRequest, type BatchResult, type CompleteRequest, type CompleteResult, type Provider } from './types';
 
 const MAX_OUTPUT_TOKENS = 8192;
 const JSON_MODE_ORDER: JsonMode[] = ['json_schema', 'json_object', 'none'];
@@ -107,6 +107,26 @@ export class OpenAICompatibleProvider implements Provider {
     } catch {
       throw new ProviderError('모델 목록 응답을 읽을 수 없습니다.', 'bad-response');
     }
+  }
+
+  /** 평문 1회 생성(선택 영역 설명 등). JSON 강제 없이 보낸다. */
+  async complete(req: CompleteRequest, signal?: AbortSignal): Promise<CompleteResult> {
+    const res = await this.chat(
+      {
+        model: this.config.model,
+        max_tokens: req.maxTokens,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: req.system },
+          { role: 'user', content: req.user },
+        ],
+      },
+      signal,
+    );
+    const text = res.choices?.[0]?.message?.content?.trim() ?? '';
+    if (!text) throw new ProviderError('빈 응답을 받았습니다.', 'bad-response');
+    const u = res.usage;
+    return { text, usage: u ? { inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0 } : undefined };
   }
 
   async translateBatch(req: BatchRequest, signal: AbortSignal): Promise<BatchResult> {

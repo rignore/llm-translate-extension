@@ -12,8 +12,9 @@ export function startMock({ dropTagsWhen = () => false, status401 = false } = {}
   const calls = [];
   const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url?.startsWith('/fixtures/')) {
-      const file = path.join(here, 'fixtures', path.basename(req.url));
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      const file = path.join(here, 'fixtures', path.basename(req.url.split('?')[0]));
+      const type = file.endsWith('.pdf') ? 'application/pdf' : 'text/html; charset=utf-8';
+      res.writeHead(200, { 'content-type': type });
       res.end(await readFile(file));
       return;
     }
@@ -33,6 +34,14 @@ export function startMock({ dropTagsWhen = () => false, status401 = false } = {}
         return;
       }
       const user = parsed.messages?.[0]?.content ?? '';
+      // 선택 영역 설명: 받은 문맥을 「이 글에서」 칸에 그대로 비춰 테스트가 문맥 전달을 확인하게 한다.
+      if (typeof parsed.system === 'string' && parsed.system.includes('[MEANING]')) {
+        const selected = user.split('Selected text:\n').pop();
+        const text = `[MEANING] 뜻: ${selected}\n[IN_CONTEXT] ${user.replace(/\n+/g, ' | ')}\n[EXAMPLE] 예시 한 줄`;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ id: 'msg_mock', type: 'message', role: 'assistant', model: parsed.model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 80, output_tokens: 40 } }));
+        return;
+      }
       let items = [];
       try {
         items = JSON.parse(user).items ?? [];

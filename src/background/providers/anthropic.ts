@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { ProviderConfig } from '@/shared/settings';
 import type { ProviderTestResult } from '@/shared/messages';
 import { RESULT_SCHEMA, buildUserMessage } from '@/background/prompt';
-import { ProviderError, type BatchRequest, type BatchResult, type Provider } from './types';
+import { ProviderError, type BatchRequest, type BatchResult, type CompleteRequest, type CompleteResult, type Provider } from './types';
 
 /** 배치 1개(원문 1,500자 이하)의 번역 출력 상한. 넘치면 'truncated' 로 보고하고 Scheduler 가 배치를 쪼갠다. */
 const MAX_OUTPUT_TOKENS = 8192;
@@ -125,6 +125,33 @@ export class AnthropicProvider implements Provider {
         .map((it) => ({ id: it.id, text: it.text })),
       usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens },
     };
+  }
+
+  /** 평문 1회 생성(선택 영역 설명 등). */
+  async complete(req: CompleteRequest, signal?: AbortSignal): Promise<CompleteResult> {
+    let res: Anthropic.Message;
+    try {
+      res = await this.client().messages.create(
+        {
+          model: this.config.model,
+          max_tokens: req.maxTokens,
+          output_config: { effort: 'low' },
+          system: req.system,
+          messages: [{ role: 'user', content: req.user }],
+        },
+        { signal },
+      );
+    } catch (e) {
+      throw toProviderError(e);
+    }
+    if (res.stop_reason === 'refusal') throw new ProviderError('모델이 요청을 거절했습니다.', 'refusal');
+    const text = res.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim();
+    if (!text) throw new ProviderError('빈 응답을 받았습니다.', 'bad-response');
+    return { text, usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens } };
   }
 }
 

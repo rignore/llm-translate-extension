@@ -21,6 +21,8 @@ import { Scheduler } from '@/background/scheduler';
 import { cacheStats, clearCache } from '@/background/cache';
 import { clearUsage, loadUsage, monthKey } from '@/background/usage';
 import { exportBundle, importBundle } from '@/background/transfer';
+import { isViewerUrl, looksLikePdfUrl, viewerUrl } from '@/shared/pdf';
+import { explain } from '@/background/explain';
 
 // 서비스 워커는 30초 동안 이벤트가 없으면 종료된다(설계서 §3). 번역 중에는 콘텐츠 스크립트가
 // 20초마다 keepalive 를 보내 살려 둔다. 아래 두 Map 은 워커가 살아 있는 동안만 유효한 캐시이며,
@@ -30,12 +32,14 @@ const scheduler = new Scheduler((settings) => getProvider(settings.activeProvide
 
 const MENU_PAGE = 'llmt-translate-page';
 const MENU_SELECTION = 'llmt-translate-selection';
+const MENU_EXPLAIN = 'llmt-explain-selection';
 
 export default defineBackground(() => {
   // ---------- 설치 시: 우클릭 메뉴·자동 주입 스크립트 ----------
   browser.runtime.onInstalled.addListener(() => {
     browser.contextMenus.create({ id: MENU_PAGE, title: '이 페이지 번역 / 원문 보기', contexts: ['page'] });
     browser.contextMenus.create({ id: MENU_SELECTION, title: '선택 영역 번역', contexts: ['selection'] });
+    browser.contextMenus.create({ id: MENU_EXPLAIN, title: '선택 영역 설명', contexts: ['selection'] });
     void syncSiteScripts();
   });
   browser.runtime.onStartup.addListener(() => void syncSiteScripts());
@@ -48,6 +52,7 @@ export default defineBackground(() => {
     if (tab?.id === undefined) return;
     if (info.menuItemId === MENU_PAGE) void commandTab(tab.id, { type: 'page.toggle', scope: 'main' });
     else if (info.menuItemId === MENU_SELECTION) void commandTab(tab.id, { type: 'page.translateSelection' });
+    else if (info.menuItemId === MENU_EXPLAIN) void commandTab(tab.id, { type: 'page.explainSelection' });
   });
 
   // ---------- 단축키(manifest commands) ----------
@@ -145,6 +150,18 @@ async function handleRequest(msg: Request): Promise<unknown> {
       return r;
     }
 
+    case 'pdf.detect':
+      return detectPdf(msg.tabId);
+
+    case 'pdf.open':
+      return openPdfViewer(msg.tabId);
+
+    case 'explain': {
+      const settings = await loadSettings();
+      const provider = await getProvider(settings.activeProviderId);
+      return explain(provider, settings, msg.selection, msg.context);
+    }
+
     default: {
       const never: never = msg;
       throw new Error(`알 수 없는 요청: ${JSON.stringify(never)}`);
@@ -152,8 +169,16 @@ async function handleRequest(msg: Request): Promise<unknown> {
   }
 }
 
-/** 단축키·우클릭 메뉴처럼 activeTab 이 주어지는 사용자 동작에서: 주입 뒤 명령을 보낸다. */
+/** 단축키·우클릭 메뉴처럼 activeTab 이 주어지는 사용자 동작에서: 주입 뒤 명령을 보낸다. PDF 탭이면 번역 뷰어로 연다. */
 async function commandTab(tabId: number, cmd: PageCommand) {
+  if (cmd.type !== 'page.translateSelection' && cmd.type !== 'page.explainSelection') {
+    const d = await detectPdf(tabId);
+    if (d.viewer) return; // 이미 PDF 번역 뷰어다.
+    if (d.pdf) {
+      await openPdfViewer(tabId);
+      return;
+    }
+  }
   const r = await injectContentScript(tabId);
   if (!r.ok) return;
   try {
@@ -176,6 +201,27 @@ async function injectContentScript(tabId: number): Promise<{ ok: boolean; messag
     const message = e instanceof Error ? e.message : String(e);
     return { ok: false, message };
   }
+}
+
+/** 크롬·파이어폭스의 내장 PDF 뷰어에는 콘텐츠 스크립트를 넣을 수 없어, PDF 탭을 먼저 가려낸다. */
+async function detectPdf(tabId: number): Promise<{ pdf: boolean; viewer: boolean; url: string }> {
+  const tab = await browser.tabs.get(tabId);
+  const url = tab.url ?? '';
+  if (isViewerUrl(url)) return { pdf: false, viewer: true, url };
+  if (looksLikePdfUrl(url)) return { pdf: true, viewer: false, url };
+  try {
+    const [res] = await browser.scripting.executeScript({ target: { tabId }, func: () => document.contentType });
+    return { pdf: res?.result === 'application/pdf', viewer: false, url };
+  } catch {
+    return { pdf: false, viewer: false, url };
+  }
+}
+
+async function openPdfViewer(tabId: number): Promise<{ ok: boolean }> {
+  const tab = await browser.tabs.get(tabId);
+  if (!tab.url) return { ok: false };
+  await browser.tabs.update(tabId, { url: viewerUrl(tab.url) });
+  return { ok: true };
 }
 
 async function handlePortMessage(tabId: number, port: Browser.runtime.Port, msg: PortMessageFromContent) {

@@ -11,6 +11,18 @@ export interface BatchResult {
   usage?: { inputTokens: number; outputTokens: number };
 }
 
+/** 번역 배치가 아닌 1회성 글 생성(선택 영역 설명 등). 구조화 출력 없이 평문을 받는다. */
+export interface CompleteRequest {
+  system: string;
+  user: string;
+  maxTokens: number;
+}
+
+export interface CompleteResult {
+  text: string;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
 export interface Provider {
   readonly config: ProviderConfig;
   /** 짧은 문장 1개를 번역해 키·모델·네트워크가 모두 정상인지 확인한다. */
@@ -18,6 +30,7 @@ export interface Provider {
   /** 옵션 페이지 모델 드롭다운용. 지원하지 않는 제공자는 빈 배열. */
   listModels(): Promise<string[]>;
   translateBatch(req: BatchRequest, signal: AbortSignal): Promise<BatchResult>;
+  complete(req: CompleteRequest, signal?: AbortSignal): Promise<CompleteResult>;
 }
 
 export type ProviderErrorKind =

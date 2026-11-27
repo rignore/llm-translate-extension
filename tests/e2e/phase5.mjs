@@ -152,14 +152,14 @@ try {
     });
     await page.waitForTimeout(200);
     const btnShown = await page.evaluate(() => {
-      const host = [...document.querySelectorAll('.llmt-ui')].find((h) => h.shadowRoot?.querySelector('.btn'));
-      const btn = host?.shadowRoot.querySelector('.btn');
-      return btn ? getComputedStyle(btn).display : 'none';
+      const host = [...document.querySelectorAll('.llmt-ui')].find((h) => h.shadowRoot?.querySelector('.bar'));
+      const bar = host?.shadowRoot.querySelector('.bar');
+      return bar && bar.querySelector('.translate') ? getComputedStyle(bar).display : 'none';
     });
-    check('드래그하면 「번역」 버튼이 뜸', btnShown === 'block');
+    check('드래그하면 「번역」 버튼이 뜸', btnShown === 'flex');
     await page.evaluate(() => {
-      const host = [...document.querySelectorAll('.llmt-ui')].find((h) => h.shadowRoot?.querySelector('.btn'));
-      host.shadowRoot.querySelector('.btn').click();
+      const host = [...document.querySelectorAll('.llmt-ui')].find((h) => h.shadowRoot?.querySelector('.bar'));
+      host.shadowRoot.querySelector('.translate').click();
     });
     await page.waitForFunction(() => {
       const host = [...document.querySelectorAll('.llmt-ui')].find((h) => h.shadowRoot?.querySelector('.card'));

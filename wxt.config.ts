@@ -1,4 +1,6 @@
 import { defineConfig } from 'wxt';
+import { readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 // 설계서 §7.3 권한 최소화:
 // - 콘텐츠 스크립트는 manifest에 등록하지 않고(activeTab + scripting) 사용자가 팝업을 열 때 주입한다.
@@ -17,7 +19,8 @@ export default defineConfig({
     permissions: ['activeTab', 'scripting', 'storage', 'contextMenus'],
     host_permissions: ['https://api.anthropic.com/*'],
     optional_host_permissions: ['<all_urls>'],
-    minimum_chrome_version: '116',
+    // PDF 뷰어의 pdf.js 4 가 Promise.withResolvers(크롬 119+)를 쓴다.
+    minimum_chrome_version: '119',
     commands: {
       'translate-page': {
         suggested_key: { default: 'Alt+A', mac: 'Alt+A' },
@@ -43,6 +46,15 @@ export default defineConfig({
       : {}),
   }),
   hooks: {
+    // PDF 뷰어용 pdf.js 보조 파일: 글자 대응표(cmaps, 한중일 PDF 의 글자 추출에 필요)와 표준 글꼴.
+    'build:publicAssets': (_wxt, files) => {
+      for (const dir of ['cmaps', 'standard_fonts']) {
+        const src = resolve('node_modules/pdfjs-dist', dir);
+        for (const name of readdirSync(src)) {
+          files.push({ absoluteSrc: join(src, name), relativeDest: `pdfjs/${dir}/${name}` });
+        }
+      }
+    },
     'build:manifestGenerated': (wxt, manifest) => {
       if (wxt.config.mode === 'e2e') {
         manifest.host_permissions = [...(manifest.host_permissions ?? []), '<all_urls>'];

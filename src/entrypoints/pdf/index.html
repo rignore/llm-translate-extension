@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PDF 번역 — LLM Translate</title>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="title" id="title">PDF 번역</div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <button id="retry" hidden>실패한 문단 다시 번역</button>
+      <label class="toggle"><input type="checkbox" id="show-original" /> 원문 글자도 보기</label>
+      <label class="toggle"><input type="checkbox" id="hide-pdf" /> 번역문만 크게 보기</label>
+      <label class="file">PDF 파일 열기<input type="file" id="file" accept="application/pdf,.pdf" /></label>
+      <a id="source" class="source" hidden target="_self">원본 PDF</a>
+    </header>
+    <div class="notice" id="notice" hidden></div>
+    <main id="pages"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

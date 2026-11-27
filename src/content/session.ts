@@ -11,7 +11,9 @@ import type { SiteRule } from '@/shared/site-rules';
 import { restore } from './markup';
 import { applyMode, ensureStyles, renderFailure, renderTranslation, restoreAll } from './renderer';
 import { ATTR_ROLE, collectBlocks, findRoot, type ScannedBlock } from './scanner';
-import { ProgressPill, SelectionUI } from './ui';
+import { ProgressPill, SelectionUI, explanationSections } from './ui';
+import { selectionContext } from './context';
+import { send } from '@/shared/messages';
 
 type BlockState = 'pending' | 'sent' | 'done' | 'failed';
 
@@ -240,8 +242,7 @@ export class TranslationSession {
         this.selectionUi?.hideButton();
         return;
       }
-      this.selectionUi ??= new SelectionUI((t) => this.translateSelection(t), this.doc);
-      this.selectionUi.showButtonAt(e.clientX, e.clientY);
+      this.ensureSelectionUi().showButtonAt(e.clientX, e.clientY);
     }, 0);
   }
 
@@ -249,14 +250,12 @@ export class TranslationSession {
   translateSelection(text?: string) {
     const t = (text ?? this.doc.getSelection()?.toString() ?? '').trim();
     if (!t) return;
-    this.selectionUi ??= new SelectionUI((s) => this.translateSelection(s), this.doc);
-    const sel = this.doc.getSelection();
-    if (!text && sel && sel.rangeCount > 0) {
-      const r = sel.getRangeAt(0).getBoundingClientRect();
-      this.selectionUi.showButtonAt(r.right, r.bottom);
-      this.selectionUi.hideButton();
+    const ui = this.ensureSelectionUi();
+    if (!text) {
+      ui.placeAtSelection();
+      ui.hideButton();
     }
-    this.selectionUi.showCard('번역 중…', '');
+    ui.showCard('번역 중…', '');
     this.connect();
     const id = `${SELECTION_PREFIX}${++this.selectionCounter}`;
     this.pendingSelection.set(id, t);
@@ -267,6 +266,33 @@ export class TranslationSession {
       targetLang: this.targetLang,
       blocks: [{ id, text: t.replace(/&/g, '&amp;').replace(/</g, '&lt;') }],
     });
+  }
+
+  private ensureSelectionUi(): SelectionUI {
+    this.selectionUi ??= new SelectionUI(
+      { onTranslate: (t) => this.translateSelection(t), onExplain: (t) => void this.explainSelection(t) },
+      this.doc,
+    );
+    return this.selectionUi;
+  }
+
+  /** 선택 영역을 문맥(문단·다른 언어판·절 제목)과 함께 보내 뜻을 설명받는다. 선택이 풀리기 전에 문맥을 모은다. */
+  async explainSelection(text?: string) {
+    const t = (text ?? this.doc.getSelection()?.toString() ?? '').trim();
+    if (!t) return;
+    const context = selectionContext(this.doc);
+    const ui = this.ensureSelectionUi();
+    if (!text) {
+      ui.placeAtSelection();
+      ui.hideButton();
+    }
+    ui.showCard('설명 중…', '');
+    try {
+      const r = await send({ type: 'explain', selection: t, context });
+      ui.showExplanation(r.cached ? '설명 · 캐시' : '설명', explanationSections(r));
+    } catch (e) {
+      ui.showCard(`설명 실패 · ${e instanceof Error ? e.message : String(e)}`, '');
+    }
   }
 
   private applySelectionResult(id: string, text: string | null, reason = '') {
