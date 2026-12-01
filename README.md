@@ -75,6 +75,8 @@ npm run bridge:autostart:off   # 멈추고 등록 해제
 tools/bridge/autostart-mac.sh restart   # 브리지 코드를 고친 뒤 다시 시작
 ```
 
+브리지는 요청마다 한 줄씩 로그를 남긴다(모델, 글자 수, 대기·처리 시간, 결과, 동시 실행 수. 번역할 글 내용은 남기지 않는다). 번역이 멈춘 것 같으면 `tail -f ~/Library/Logs/llm-translate-bridge.log` 로 어느 요청이 오래 걸리거나 실패했는지 본다.
+
 등록할 때 지금 셸에서 찾은 `node`·`claude`·`codex` 의 절대 경로와 PATH 를 설정 파일(`~/Library/LaunchAgents/com.llm-translate.bridge.plist`)에 적는다. Node 나 CLI 를 다른 위치로 다시 설치했거나 저장소 폴더를 옮겼으면 `npm run bridge:autostart` 를 한 번 더 실행한다. 로그는 `~/Library/Logs/llm-translate-bridge.log` 에 쌓인다.
 
 1. 터미널에서 `claude login` 또는 `codex login` 이 되어 있어야 한다.

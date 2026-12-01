@@ -19,7 +19,11 @@ type BlockState = 'pending' | 'sent' | 'done' | 'failed';
 
 const KEEPALIVE_MS = 20_000; // 워커는 30초 유휴면 종료된다(설계서 §3)
 const FLUSH_MS = 120;
-const RESEND_AFTER_MS = 90_000; // 워커가 죽어 응답이 영영 안 오면 다시 보낸다
+// 다시 보내기는 서비스 워커와의 연결이 끊겼을 때(워커 종료) 바로 한다. 느린 응답은 기다린다.
+// 예전에는 90초가 지나면 무조건 다시 보내, 큰 배치가 느릴 때 같은 문단을 중복으로 보내 브리지를 더 막히게 했다.
+// 아래 값은 연결은 살아 있는데 응답이 사라진 경우를 위한 마지막 안전장치다(브리지 제한 180초 × 재시도 4회보다 길게).
+const STALE_RESEND_MS = 15 * 60_000;
+const RECONNECT_DELAY_MS = 500;
 const VIEWPORT_MARGIN = '800px 0px';
 const HOVER_THROTTLE_MS = 120;
 const SELECTION_PREFIX = 'sel-';
@@ -64,9 +68,36 @@ export class TranslationSession {
     this.port = port;
     port.onMessage.addListener((raw: unknown) => this.onWorkerMessage(raw as PortMessageFromWorker));
     port.onDisconnect.addListener(() => {
+      if (this.port !== port) return;
       this.port = null;
+      // 워커가 종료되면 진행 중이던 요청의 응답은 오지 않는다. 잠시 뒤 다시 연결해 보낸 문단을 다시 보낸다.
+      if (this.inFlightIds().length > 0 || this.pendingSelection.size > 0) {
+        window.setTimeout(() => this.resendInFlight(), RECONNECT_DELAY_MS);
+      }
     });
     this.post({ type: 'hello', pageUrl: location.href, pageTitle: this.doc.title });
+  }
+
+  private inFlightIds(): string[] {
+    return [...this.state].filter(([, st]) => st === 'sent').map(([id]) => id);
+  }
+
+  /** 연결이 끊긴 사이 응답을 잃은 문단·선택 번역을 다시 보낸다. */
+  private resendInFlight() {
+    for (const id of this.inFlightIds()) {
+      this.state.set(id, 'pending');
+      this.enqueue(id);
+    }
+    const lost = [...this.pendingSelection];
+    if (lost.length > 0) {
+      this.post({
+        type: 'translate.request',
+        pageUrl: location.href,
+        pageTitle: this.doc.title,
+        targetLang: this.targetLang,
+        blocks: lost.map(([id, t]) => ({ id, text: t.replace(/&/g, '&amp;').replace(/</g, '&lt;') })),
+      });
+    }
   }
 
   private post(m: PortMessageFromContent) {
@@ -435,10 +466,10 @@ export class TranslationSession {
         return;
       }
       this.post({ type: 'keepalive' });
-      // 워커가 종료돼 응답이 사라진 블록은 다시 보낸다.
+      // 연결은 살아 있는데 아주 오래 응답이 없는 블록만 다시 보낸다(마지막 안전장치).
       const now = Date.now();
       this.sentAt.forEach((t, id) => {
-        if (now - t > RESEND_AFTER_MS && this.state.get(id) === 'sent') {
+        if (now - t > STALE_RESEND_MS && this.state.get(id) === 'sent') {
           this.state.set(id, 'pending');
           this.enqueue(id);
         }

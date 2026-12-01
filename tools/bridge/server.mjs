@@ -26,6 +26,12 @@ const CODEX_DEFAULT_MODEL = args['codex-model'] ?? process.env.LLMT_CODEX_MODEL 
 
 const MODELS = ['claude-code', 'claude-code:haiku', 'claude-code:sonnet', 'claude-code:opus', 'codex', 'codex:gpt-5-codex', 'codex:gpt-5.1-codex-mini'];
 
+// ---------- 요청 로그 ----------
+// 서버로 띄웠을 때만 요청마다 한 줄씩 남긴다(자동 실행이면 ~/Library/Logs/llm-translate-bridge.log).
+// 번역이 멈춘 듯 보일 때 어느 요청이 대기·지연·실패했는지 이 줄로 확인한다. 번역할 글 내용은 남기지 않는다.
+// 아래 isMain 블록이 켜므로 그보다 먼저 선언해야 한다.
+let logRequests = false;
+
 // ---------- 동시 실행 제한 ----------
 let running = 0;
 const waiting = [];
@@ -74,6 +80,7 @@ const server = http.createServer(async (req, res) => {
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
+  logRequests = true;
   server.listen(PORT, '127.0.0.1', () => {
     console.log(`[llmt-bridge] http://127.0.0.1:${PORT}/v1  (동시 ${CONCURRENCY}, 제한 ${TIMEOUT_MS / 1000}s)`);
     console.log(`[llmt-bridge] 확장 옵션에서 제공자 추가 → 「Claude Code (로컬 브리지)」 또는 「Codex (로컬 브리지)」`);
@@ -82,6 +89,12 @@ if (isMain) {
 export { server };
 
 // ---------- 요청 처리 ----------
+
+function logLine(fields) {
+  if (!logRequests) return;
+  const t = new Date().toLocaleString('sv-SE'); // 로컬 시각 YYYY-MM-DD HH:MM:SS
+  console.log(`[llmt-bridge] ${t} ${Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+}
 export async function handleChat(body, deps = { runClaude, runCodex }) {
   const model = String(body.model ?? 'claude-code');
   const [backend, ...rest] = model.split(':');
@@ -93,14 +106,21 @@ export async function handleChat(body, deps = { runClaude, runCodex }) {
   const schema = body.response_format?.type === 'json_schema' ? body.response_format.json_schema?.schema : undefined;
   const wantJson = body.response_format?.type === 'json_schema' || body.response_format?.type === 'json_object';
 
+  const queuedAt = Date.now();
   await acquire();
   const started = Date.now();
+  const base = { model, chars: user.length, waited: `${((started - queuedAt) / 1000).toFixed(1)}s` };
+  let outcome = { result: 'error' };
   try {
     let out;
     if (backend === 'claude-code') out = await deps.runClaude({ system, user, schema, model: sub || undefined });
     else if (backend === 'codex') out = await deps.runCodex({ system, user, schema, wantJson, model: sub || CODEX_DEFAULT_MODEL || undefined });
     else return { status: 404, body: { error: { message: `모델 ${model} 을 모릅니다. claude-code 또는 codex 로 시작해야 합니다.`, type: 'invalid_request_error', code: 'model_not_found' } } };
-    if (out.error) return { status: out.status ?? 502, body: { error: { message: out.error, type: 'backend_error' } } };
+    if (out.error) {
+      outcome = { result: `fail(${out.status ?? 502})`, error: JSON.stringify(out.error.slice(0, 160)) };
+      return { status: out.status ?? 502, body: { error: { message: out.error, type: 'backend_error' } } };
+    }
+    outcome = { result: 'ok', outTokens: out.outputTokens ?? 0 };
     return {
       status: 200,
       body: {
@@ -114,6 +134,7 @@ export async function handleChat(body, deps = { runClaude, runCodex }) {
     };
   } finally {
     release();
+    logLine({ ...base, took: `${((Date.now() - started) / 1000).toFixed(1)}s`, ...outcome, running, queued: waiting.length });
   }
 }
 

@@ -34,7 +34,9 @@ interface ParaView {
 }
 
 const KEEPALIVE_MS = 20_000;
-const RESEND_AFTER_MS = 90_000;
+// 연결이 끊겼을 때(워커 종료) 바로 다시 보낸다. 느린 응답은 기다린다(웹 페이지와 같은 규칙).
+const STALE_RESEND_MS = 15 * 60_000;
+const RECONNECT_DELAY_MS = 500;
 const FLUSH_MS = 120;
 const PAGE_MARGIN = '800px 0px'; // 화면 아래로 약 한 쪽 앞까지 미리 번역한다
 const PREFS_KEY = 'llmt-pdf-prefs';
@@ -349,7 +351,14 @@ export class PdfViewer {
     this.port = port;
     port.onMessage.addListener((raw: unknown) => this.onWorkerMessage(raw as PortMessageFromWorker));
     port.onDisconnect.addListener(() => {
+      if (this.port !== port) return;
       this.port = null;
+      // 워커가 종료되면 진행 중이던 요청의 응답은 오지 않는다. 잠시 뒤 다시 연결해 보낸 문단을 다시 보낸다.
+      if ([...this.paras.values()].some((p) => p.state === 'sent')) {
+        window.setTimeout(() => {
+          for (const p of this.paras.values()) if (p.state === 'sent') this.enqueue(p.para.id);
+        }, RECONNECT_DELAY_MS);
+      }
     });
     this.post({ type: 'hello', pageUrl: this.fileUrl ?? location.href, pageTitle: this.title });
   }
@@ -447,9 +456,9 @@ export class PdfViewer {
         return;
       }
       this.post({ type: 'keepalive' });
-      // 서비스 워커가 죽어 응답이 오지 않은 문단은 다시 보낸다.
+      // 연결은 살아 있는데 아주 오래 응답이 없는 문단만 다시 보낸다(마지막 안전장치).
       const now = Date.now();
-      for (const p of waiting) if (now - p.sentAt > RESEND_AFTER_MS) this.enqueue(p.para.id);
+      for (const p of waiting) if (now - p.sentAt > STALE_RESEND_MS) this.enqueue(p.para.id);
     }, KEEPALIVE_MS);
   }
 
